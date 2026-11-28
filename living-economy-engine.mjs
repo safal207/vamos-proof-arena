@@ -1,0 +1,15 @@
+// VAMOS Living Economy. Deterministic local simulation; no real financial services.
+export const firms=['bank','robys','aipath','bitos'];
+export const tasks=[
+{id:'audit',buyer:'bank',seller:'bitos',service:'audit'},
+{id:'training',buyer:'bitos',seller:'aipath',service:'training'},
+{id:'catering',buyer:'aipath',seller:'robys',service:'catering'},
+{id:'protection',buyer:'robys',seller:'bank',service:'protection'}];
+export const validDay=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
+const dayNumber=d=>Math.floor(Date.parse(d)/86400000);
+export function quote(day,id){if(!validDay(day))return null;const i=tasks.findIndex(t=>t.id===id);return i<0?null:{...tasks[i],cents:[800,1000,1200,1400][((dayNumber(day)+i)%4+4)%4],units:1}}
+export function initial(){return Object.fromEntries(firms.map(f=>[f,{cash:5000,units:4,income:0,expense:0}]))}
+export function replay(events){if(!Array.isArray(events)||events.length>20000)throw Error('Invalid ledger');const book=initial(),seen=new Set();let prev='';for(const e of events){if(!e||!validDay(e.day)||e.day<prev||Object.keys(e).sort().join(',')!=='day,id')throw Error('Invalid event');const q=quote(e.day,e.id),key=e.day+':'+e.id;if(!q||seen.has(key))throw Error('Duplicate or unknown event');const b=book[q.buyer],s=book[q.seller];if(b.cash<q.cents||s.units<q.units)throw Error('Insufficient resources');b.cash-=q.cents;s.cash+=q.cents;b.expense+=q.cents;s.income+=q.cents;s.units-=q.units;b.units+=q.units;seen.add(key);prev=e.day;check(book)}return book}
+export function check(book){let cash=0,units=0,inc=0,exp=0;for(const f of firms){const r=book[f];for(const k of ['cash','units','income','expense'])if(!Number.isSafeInteger(r[k])||r[k]<0)throw Error('Invalid balance');if(r.cash!==5000+r.income-r.expense)throw Error('Accounting mismatch');cash+=r.cash;units+=r.units;inc+=r.income;exp+=r.expense}if(cash!==20000||units!==16||inc!==exp)throw Error('Conservation mismatch');return true}
+export function attempt(events,day,id,approved=true){let book;try{book=replay(events)}catch{return {ok:false,reason:'invalid',events}}const q=quote(day,id);if(!q)return {ok:false,reason:'invalid',events};if(!approved)return {ok:false,reason:'unsafe',events};if(events.length&&day<events.at(-1).day)return {ok:false,reason:'clock',events};if(events.some(e=>e.day===day&&e.id===id))return {ok:false,reason:'duplicate',events};if(book[q.buyer].cash<q.cents||book[q.seller].units<q.units)return {ok:false,reason:'funds',events};const next=[...events,{day,id}];try{const updated=replay(next);return {ok:true,events:next,book:updated,quote:q}}catch{return {ok:false,reason:'invalid',events}}}
+export function stats(events,day){const book=replay(events);const done=events.filter(e=>e.day===day).map(e=>e.id),days={};for(const e of events)days[e.day]=(days[e.day]||0)+1;return {book,done,days:Object.values(days).filter(n=>n===4).length,xp:events.length*25+Object.values(days).filter(n=>n===4).length*25,turnover:firms.reduce((n,f)=>n+book[f].income,0)}}
