@@ -1,0 +1,32 @@
+name: Valta Bank experimental QA
+on:
+  push:
+    branches:
+      - experiment/vamos-living-city-bank
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --init --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install pinned Playwright
+        run: npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.55.0
+      - name: Run mobile and desktop acceptance
+        env:
+          HOME: /root
+        run: node tests/valta-bank.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: valta-bank-qa
+          path: artifacts/valta-bank/
+          if-no-files-found: warn
+          retention-days: 14
