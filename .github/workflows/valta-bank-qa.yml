@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - experiment/vamos-living-city-bank
+      - experiment/vamos-living-characters
 permissions:
   contents: read
 jobs:
