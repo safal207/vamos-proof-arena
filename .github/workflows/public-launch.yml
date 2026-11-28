@@ -1,0 +1,32 @@
+name: VAMOS public launch verification
+on:
+  push:
+    branches: [qa/vamos-public-launch]
+permissions:
+  contents: read
+jobs:
+  published:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --init --ipc=host
+    env:
+      HOME: /root
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.55.0
+      - name: Exercise the public GitHub Pages game
+        run: node tests/public-launch.mjs
+      - name: Recheck financial engine and component regressions
+        if: always()
+        run: node tests/living-economy.mjs && node tests/valta-bank.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: VAMOS-Public-Launch-QA
+          path: artifacts/
+          retention-days: 30
