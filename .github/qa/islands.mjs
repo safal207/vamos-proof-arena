@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict';
+import {mkdir,writeFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {chromium,firefox,webkit} from 'playwright';
+const url=process.env.GAME_URL || 'https://safal207.github.io/vamos-proof-arena/';
+const expected=process.env.GAME_SHA;
+const out='artifacts/islands';
+await mkdir(out,{recursive:true});
+const results=[];
+for(const [engine,driver] of Object.entries(process.env.LOCAL_CHROME?{chromium}:{chromium,firefox,webkit})){
+ const browser=await driver.launch(process.env.LOCAL_CHROME?{executablePath:process.env.LOCAL_CHROME,args:['--no-sandbox']}: {});
+ try{
+ for(const width of (process.env.LOCAL_CHROME?[320]:[320,390,820])){
+  const ctx=await browser.newContext({locale:'ru-RU',viewport:{width,height:740},hasTouch:true});
+  const page=await ctx.newPage(), errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  const city=page.frameLocator('iframe[title="VAMOS Developer City"]');
+  const see=(selector)=>city.locator(selector).waitFor({state:'visible',timeout:5000});
+  const choose=(code)=>city.locator('[data-action="'+code+'"]').click();
+  const districts=async id=>{await page.locator('#districts summary').click();await page.locator('[data-page="'+id+'"]').click()};
+  try{
+    const response=await page.goto(url);
+    assert.equal(response.status(),200);
+    assert.equal(createHash('sha256').update(await response.body()).digest('hex'),expected);
+    await see('.island-question');
+    assert.match(await city.locator('h1').textContent(),/Хватит на билет/);
+    assert.equal(await city.locator('[data-action]').count(),2);
+    assert.equal(await page.locator('[data-page="bank"]').isVisible(),false);
+    assert.equal(await city.locator('#musicToggle').isVisible(),false);
+    for(const code of ['bypass','bypass'])await choose(code);
+    assert.match(await city.locator('#feedback').textContent(),/Останови покупку/);
+    await choose('deny'); await see('#next');
+    assert.match(await city.locator('.island-label').textContent(),/100 XP/);
+    await city.locator('#next').click();
+    assert.match(await city.locator('.seat-meter strong').textContent(),/2 \/ \$3/);
+    await choose('allow'); await page.reload(); await see('.seat-meter');
+    assert.match(await city.locator('.seat-meter strong').textContent(),/3 \/ \$3/);
+    await choose('allow'); await choose('deny'); await see('#next');
+    for(const [name,sequence] of [['storm',['allow','freeze','deny']],['signal',['allow','hold']],['gate',['local']],['receipt',['allow','b']]]){
+      await city.locator('#next').click();
+      await city.locator('.clue summary').click();
+      assert.ok((await city.locator('.clue p').textContent()).length>10);
+      for(const code of sequence)await choose(code);
+      await see('#next');
+    }
+    await city.locator('#next').click();
+    await see('#arena');
+    await page.reload();await see('#arena');
+    await city.locator('.adventure-menu summary').click();
+    await city.locator('#walletNav').click();
+    assert.match(await city.locator('#view').textContent(),/600/);
+    assert.match(await city.locator('.hud').textContent(),/9/);
+    if(!await city.locator('#cityNav').isVisible()) await city.locator('.adventure-menu summary').click();
+    await city.locator('#cityNav').click();
+    await city.locator('#livingEconomy').click();
+    const econ=page.frameLocator('iframe[title="Living Economy"]');
+    await econ.locator('[data-task="audit"]').click(); await econ.locator('#approve').click();
+    assert.equal(await econ.locator('#xp').textContent(),'25');
+    await districts('bank');
+    const bank=page.frameLocator('iframe[title="Valta Bank"]');
+    await bank.locator('[data-station="vault"]').click(); await bank.locator('[data-answer="1"]').click();
+    assert.equal(await bank.locator('#xp').textContent(),'25');
+    await districts('city');
+    if(!await city.locator('#reset').isVisible())await city.locator('.adventure-menu summary').click();
+    await city.locator('#reset').click();await see('.island-scene');await page.reload();await see('.island-scene');
+    assert.equal(await city.locator('html').evaluate(e=>e.scrollWidth>e.clientWidth),false);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+    if(width===390||process.env.LOCAL_CHROME)await page.screenshot({path:out+'/'+engine+'-'+width+'.png'});
+    assert.deepEqual(errors,[]);
+    results.push({engine,width,status:'PASS',url});
+  }catch(e){results.push({engine,width,status:'FAIL',error:String(e),errors});}finally{console.log(JSON.stringify(results.at(-1)));await ctx.close()}
+ }
+ }finally{await browser.close()}
+}
+await writeFile(out+'/results.json',JSON.stringify(results,null,2));
+assert.ok(results.every(r=>r.status==='PASS'));
