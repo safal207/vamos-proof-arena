@@ -4,6 +4,7 @@ on:
     branches:
       - experiment/vamos-living-city-bank
       - experiment/vamos-living-characters
+      - experiment/vamos-living-economy
 permissions:
   contents: read
 jobs:
@@ -24,10 +25,17 @@ jobs:
         env:
           HOME: /root
         run: node tests/valta-bank.mjs
+      - name: Run city economy acceptance
+        if: github.ref == 'refs/heads/experiment/vamos-living-economy'
+        env:
+          HOME: /root
+        run: node tests/living-economy.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: valta-bank-qa
-          path: artifacts/valta-bank/
+          path: |
+            artifacts/valta-bank/
+            artifacts/living-economy/
           if-no-files-found: warn
           retention-days: 14
