@@ -83,9 +83,10 @@ for (const [engine, driver] of Object.entries({ chromium, firefox, webkit })) {
         await click(bank, '[data-answer="2"]');
         assert.equal(await value(bank, '#xp'), '0');
         await click(bank, '[data-answer="1"]');
+        assert.equal(await bank.locator('#avatar').getAttribute('data-mood'), 'good');
         await click(bank, '[data-answer="1"]');
         assert.equal(await value(bank, '#xp'), '25');
-        assert.equal(await bank.locator('#avatar').getAttribute('data-mood'), 'good');
+        assert.equal(await bank.locator('#avatar').getAttribute('data-mood'), 'done');
         await fits(bank); await photo('bank', bank);
         await page.emulateMedia({reducedMotion:'reduce'});
         assert.equal(await bank.locator('#avatar .face').evaluate(el => getComputedStyle(el).animationName), 'none');
