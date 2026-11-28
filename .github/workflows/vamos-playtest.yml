@@ -1,0 +1,38 @@
+name: VAMOS personal playtest
+on:
+  push:
+    branches:
+      - experiment/vamos-playtest
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --init --ipc=host
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Playwright
+        run: npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.55.0
+      - name: Verify offline single-file game
+        env:
+          HOME: /root
+        run: node tests/playtest.mjs
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: VAMOS-PLAYTEST
+          path: VAMOS-PLAYTEST.html
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: VAMOS-PLAYTEST-QA
+          path: artifacts/playtest/
+          if-no-files-found: warn
+          retention-days: 14
