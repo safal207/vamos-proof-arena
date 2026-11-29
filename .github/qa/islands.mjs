@@ -29,6 +29,18 @@ for(const [engine,driver] of Object.entries(process.env.LOCAL_CHROME?{chromium}:
     assert.equal(await city.locator('#musicToggle').isVisible(),false);
     for(const code of ['bypass','bypass'])await choose(code);
     assert.match(await city.locator('#feedback').textContent(),/Останови покупку/);
+    const picker=page.locator('#game-language');
+    assert.deepEqual(await picker.locator('option').allTextContents(),['Русский','English','简体中文']);
+    for (const [lang,heading,hint,menu] of [
+      ['en','Can we afford the ticket?','Keep the $3 for the next island.','Districts'],
+      ['zh','够买车票吗？','拦下购买，伙伴就能保住 3 美元。','游戏区域'],
+      ['ru','Хватит на билет?','Останови покупку, и все $3 останутся у спутника.','Районы игры']
+    ]) {
+      await picker.selectOption(lang);
+      await city.getByRole('heading',{name:heading,exact:true}).waitFor();
+      assert.equal(await city.locator('#feedback').textContent(),hint);
+      assert.equal(await page.locator('#districts summary').textContent(),menu);
+    }
     await choose('deny'); await see('#next');
     assert.match(await city.locator('.island-label').textContent(),/100 XP/);
     await city.locator('#next').click();
@@ -60,6 +72,26 @@ for(const [engine,driver] of Object.entries(process.env.LOCAL_CHROME?{chromium}:
     const bank=page.frameLocator('iframe[title="Valta Bank"]');
     await bank.locator('[data-station="vault"]').click(); await bank.locator('[data-answer="1"]').click();
     assert.equal(await bank.locator('#xp').textContent(),'25');
+    for(const [lang,title,economyTitle] of [
+      ['en','Valta Bank','City economy'],['ru','Банк Valta','Экономика города'],['zh','Valta 银行','城市经济']
+    ]){
+      await picker.selectOption(lang);
+      await bank.getByRole('heading',{name:title,exact:true}).waitFor();
+      assert.equal(await bank.locator('#xp').textContent(),'25');
+      await districts('economy');
+      await econ.getByRole('heading',{name:economyTitle,exact:true}).waitFor();
+      assert.equal(await econ.locator('#xp').textContent(),'25');
+      await districts('bank');
+    }
+    await page.reload();
+    assert.equal(await picker.inputValue(),'zh');
+    await districts('bank');
+    await bank.getByRole('heading',{name:'Valta 银行',exact:true}).waitFor();
+    assert.equal(await bank.locator('#xp').textContent(),'25');
+    await districts('economy');
+    await econ.getByRole('heading',{name:'城市经济',exact:true}).waitFor();
+    assert.equal(await econ.locator('#xp').textContent(),'25');
+    await picker.selectOption('ru');
     await districts('city');
     if(!await city.locator('#reset').isVisible())await city.locator('.adventure-menu summary').click();
     await city.locator('#reset').click();await see('.island-scene');await page.reload();await see('.island-scene');
