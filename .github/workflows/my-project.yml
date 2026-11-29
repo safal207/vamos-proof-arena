@@ -1,0 +1,48 @@
+name: VAMOS My Project Validation
+on:
+  push:
+    branches: [experiment/vamos-my-project-validation-001]
+permissions:
+  contents: read
+jobs:
+  validation:
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --init --ipc=host
+    timeout-minutes: 15
+    env:
+      HOME: /root
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.55.0
+      - name: Validate isolation and run browser tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          git diff --exit-code f81dbdd4ee2d77ec765cda9bf5874aa1d847173a HEAD -- . ':!.github/qa/my-project.mjs' ':!.github/workflows/my-project.yml' ':!my-project/index.html'
+          export GAME_SHA="$(sha256sum index.html | cut -d' ' -f1)"
+          export GAME_URL=http://127.0.0.1:8743/
+          python3 -m http.server 8743 --bind 127.0.0.1 >/tmp/my-project-http.log 2>&1 &
+          for attempt in {1..15}; do
+            if curl -fsSL "${GAME_URL}my-project/" -o /tmp/my-project.html && cmp -s my-project/index.html /tmp/my-project.html; then break; fi
+            sleep 1
+          done
+          cmp my-project/index.html /tmp/my-project.html
+          node .github/qa/my-project.mjs
+          node .github/qa/islands.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: My-Project-QA
+          path: artifacts/
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: VAMOS-My-Project
+          path: my-project/index.html
