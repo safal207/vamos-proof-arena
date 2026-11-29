@@ -1,0 +1,46 @@
+name: VAMOS My Project Mobile Integration
+on:
+  push:
+    branches: [experiment/vamos-my-project-mobile]
+permissions:
+  contents: read
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --init --ipc=host
+    timeout-minutes: 15
+    env:
+      HOME: /root
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.55.0
+      - name: Build isolated integrated game
+        run: |
+          mkdir -p artifacts/project
+          sha256sum index.html playtest/index.html VAMOS-PLAYTEST.html > /tmp/control.sha256
+          node arena/build.mjs --mission-timer artifacts/project/timer.html
+          node my-project/build.mjs
+          sha256sum --check /tmp/control.sha256
+      - name: Mobile project QA
+        run: node .github/qa/my-project-mobile.mjs
+      - name: Timer regression
+        env:
+          TIMER_GAME: artifacts/project/timer.html
+        run: node .github/qa/mission-timer.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: My-Project-Mobile-QA
+          path: |
+            artifacts/my-project/
+            artifacts/timer-qa/
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: VAMOS-My-Project-Mobile
+          path: artifacts/project/index.html
