@@ -139,4 +139,22 @@ shell = insertOnce(shell, "'vamos-developer-city.html':'city'", "'decision-arena
 shell = shell.replace('document.documentElement.lang = locale;', "document.documentElement.lang = locale === 'zh' ? 'zh-Hans' : locale;");
 shell = shell.replace(/<style id="vamos-header-theme">[\s\S]*?<\/style>/, '');
 shell = insertOnce(shell, '</head><body><header>', headerTheme);
-for (const file of files) await writeFile(file, shell);
+const timerFlag = process.argv.indexOf('--mission-timer');
+if (timerFlag !== -1) {
+  const timer = await readFile(new URL('./mission-timer.js', import.meta.url), 'utf8');
+  pages.city = insertOnce(pages.city,'const drawBeforeSave=render;',timer + '\n');
+  pages.city = insertOnce(pages.city,'</head>',`<style id="mission-timer-theme">
+.mission-countdown{display:grid;gap:8px;padding:11px;border:1px solid #916747;border-radius:13px;background:#fff0ca}
+.mission-clock-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#missionSeconds{background:#194d40;color:#fff9e5;padding:3px 10px;border-radius:7px;font-weight:850;font-variant-numeric:tabular-nums}
+.mission-low #missionSeconds,[data-state=expired] #missionSeconds{background:#8b2924}
+.mission-actions-locked{display:none!important}
+</style>`);
+  const experiment = shell.replace(pagesPattern, () =>
+    'const pages=' + JSON.stringify(pages).replaceAll('<','\\u003c') + ';\nconst frames')
+    .replaceAll('vamos.preview.activation-living-money.','vamos.preview.mission-timer.');
+  const output = process.argv[timerFlag + 1] || new URL('../../VAMOS-TIMER.html',import.meta.url);
+  await writeFile(output,experiment);
+} else {
+  for (const file of files) await writeFile(file, shell);
+}

@@ -46,3 +46,33 @@ jobs:
         with:
           name: VAMOS-Combined
           path: VAMOS-PLAYTEST.html
+  mission-timer:
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --init --ipc=host
+    timeout-minutes: 10
+    env:
+      HOME: /root
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.55.0
+      - name: Verify separate timer edition
+        run: |
+          mkdir -p artifacts/timer
+          node arena/build.mjs --mission-timer artifacts/timer/index.html
+          git diff --exit-code -- index.html playtest/index.html VAMOS-PLAYTEST.html
+          node .github/qa/mission-timer.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Mission-Timer-QA
+          path: artifacts/timer-qa/
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: VAMOS-Mission-Timer
+          path: artifacts/timer/index.html
