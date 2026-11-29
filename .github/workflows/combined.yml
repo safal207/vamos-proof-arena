@@ -63,8 +63,9 @@ jobs:
       - name: Verify separate timer edition
         run: |
           mkdir -p artifacts/timer
+          sha256sum index.html playtest/index.html VAMOS-PLAYTEST.html > /tmp/vamos-control.sha256
           node arena/build.mjs --mission-timer artifacts/timer/index.html
-          git diff --exit-code -- index.html playtest/index.html VAMOS-PLAYTEST.html
+          sha256sum --check /tmp/vamos-control.sha256
           node .github/qa/mission-timer.mjs
       - uses: actions/upload-artifact@v4
         if: always()
