@@ -1,0 +1,48 @@
+name: VAMOS Combined Activation and Living Money QA
+on:
+  push:
+    branches: [experiment/vamos-activation-living-money]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --init --ipc=host
+    timeout-minutes: 15
+    env:
+      HOME: /root
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.55.0
+      - name: Verify combined preview
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmp index.html playtest/index.html
+          cmp index.html VAMOS-PLAYTEST.html
+          export GAME_SHA="$(sha256sum index.html | cut -d' ' -f1)"
+          export GAME_URL=http://127.0.0.1:8743/
+          python3 -m http.server 8743 --bind 127.0.0.1 >/tmp/combined-http.log 2>&1 &
+          for attempt in {1..15}; do
+            if curl -fsSL "$GAME_URL" -o /tmp/combined.html && cmp -s index.html /tmp/combined.html; then break; fi
+            sleep 1
+          done
+          cmp index.html /tmp/combined.html
+          node .github/qa/activation.mjs
+          node .github/qa/islands.mjs
+          node .github/qa/living-money.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Combined-QA
+          path: artifacts/
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: VAMOS-Combined
+          path: VAMOS-PLAYTEST.html
