@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VAMOS · Arena</title>
+<style>
+:root{color-scheme:light;--ink:#192f2b;--wood:#493323;--cream:#fffaec;--mint:#e7edda;--gold:#ffda7a}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:radial-gradient(ellipse at 22% 8%,#ffe2a8,transparent 45%),linear-gradient(145deg,#fbefd2,#e4efdc);color:var(--ink);font:16px/1.45 system-ui,sans-serif;min-height:100vh}
+main{max-width:1100px;margin:auto;padding:clamp(14px,4vw,38px)}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(37px,7vw,68px);line-height:.98;letter-spacing:-.055em;color:#173e36}
+h2{font-size:clamp(22px,4vw,32px);line-height:1.1;letter-spacing:-.025em}
+h3{font-size:clamp(15px,2vw,19px);line-height:1.17}
+header{margin-bottom:clamp(16px,3vw,28px);max-width:660px}
+header p{max-width:55ch;margin-top:9px}
+.layout{display:grid;gap:20px;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);align-items:start}
+.panel{background:var(--cream);border:2px solid var(--wood);border-radius:20px;box-shadow:0 5px #49332328;padding:clamp(12px,3vw,23px)}
+.panel-head{display:flex;justify-content:space-between;align-items:start;gap:8px;margin-bottom:13px}
+.count{background:#e7edda;border:1px solid #afbc9e;border-radius:999px;padding:3px 9px;color:#233c32;white-space:nowrap;font-weight:800}
+.balance,.actions,.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.balance{margin:14px 0}
+.balance div{padding:10px;border:1px solid #aaba9f;border-radius:12px;background:#eef4e4}
+.balance b{display:block;color:#164d40;font-size:25px;line-height:1.2}
+.balance small{display:block}
+button,summary{cursor:pointer;touch-action:manipulation}
+button{font:750 15px/1.25 system-ui;color:white;background:#195749;border:1px solid #154135;border-radius:10px;padding:9px 12px;min-height:44px;overflow-wrap:anywhere}
+button.secondary{background:#ffdf8d;color:#37271b;border-color:#9c753f}
+button:disabled{cursor:default;opacity:.48}
+button:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #3864a2;outline-offset:3px}
+.status{color:#254637;font-weight:650;margin-top:11px}
+.status:empty{display:none}
+.status[data-wrong=true]{color:#8b2721}
+#next{margin-top:12px;width:100%}
+#duel>p,#duel>details,#duel>button,#comparison{margin-top:12px}
+.valta-onboarding{display:grid;gap:8px;margin-top:12px;padding:10px;background:#fff0ca;border:1px solid #a6784a;border-radius:12px}
+.valta-onboarding a{display:grid;place-items:center;min-height:44px;padding:8px 12px;border-radius:9px;background:#195749;color:#fff;text-align:center;font-weight:750;overflow-wrap:anywhere}
+.valta-onboarding a:focus-visible{outline:3px solid #3864a2;outline-offset:3px}
+summary{min-height:44px;align-content:center;font-weight:750}
+textarea{display:block;width:100%;min-height:88px;resize:vertical;border:1px solid #8a9f87;border-radius:8px;background:#fffefa;color:#172e29;font:13px/1.4 ui-monospace,monospace;padding:8px}
+#brief{margin-bottom:8px}
+.entry{display:grid;gap:7px;margin-top:12px}
+.cards article{background:#fff4d9;border:1px solid #9e7950;border-radius:13px;overflow:hidden;min-width:0}
+.cards article[data-earned=true]{border-color:#3e7460}
+.cards article[data-earned=true] .card-copy{background:#edf1de}
+.card-art{aspect-ratio:1;background-image:url("./cards.jpg");background-size:200% 200%;background-repeat:no-repeat;position:relative}
+.shield .card-art{background-position:0 0}
+.purse .card-art{background-position:100% 0}
+.vault .card-art{background-position:0 100%}
+.scale .card-art{background-position:100% 100%}
+[data-earned=false] .card-art{filter:saturate(.56) brightness(.72)}
+.card-state{position:absolute;left:6px;bottom:6px;border-radius:6px;background:#183c33;color:white;font-size:12px;font-weight:750;padding:3px 6px}
+[data-earned=false] .card-state{background:#382a21}
+.card-copy{padding:8px}
+.card-copy p{font-size:13px;margin-top:4px}
+.result-row{display:grid;gap:7px;grid-template-columns:minmax(0,1.1fr) repeat(2,minmax(0,1fr));align-items:start;padding:8px 0;border-bottom:1px solid #d1c7a9;font-size:13px;overflow-wrap:anywhere}
+.result-row span{display:block}
+.result-row .bad{color:#902b24;font-weight:700}
+.result-row .good{color:#205b47;font-weight:700}
+@media(max-width:690px){.layout{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:no-preference){article.reveal .card-art{animation:shine .45s ease-out}@keyframes shine{from{filter:brightness(1.65)}to{filter:brightness(1)}}}
+</style>
+</head>
+<body>
+<main>
+  <header><h1 id="title"></h1><p id="intro"></p></header>
+  <div class="layout">
+    <section class="panel" id="round" aria-labelledby="mission">
+      <div id="play">
+        <div class="panel-head"><h2 id="mission" tabindex="-1"></h2><span class="count" id="step"></span></div>
+        <p id="story"></p>
+        <div class="balance">
+          <div><small id="available-label"></small><b id="available"></b></div>
+          <div><small id="amount-label"></small><b id="amount"></b></div>
+        </div>
+        <div class="actions">
+          <button type="button" data-action="block"></button><button type="button" class="secondary" data-action="allow"></button>
+        </div>
+        <p id="turn-status" class="status" role="status"></p>
+        <button type="button" id="next" hidden></button>
+      </div>
+      <div id="duel" hidden>
+        <h2 id="duel-title" tabindex="-1"></h2>
+        <p id="duel-intro"></p>
+        <button type="button" id="demo"></button>
+        <details>
+          <summary id="agent-summary"></summary>
+          <label for="brief" id="brief-label"></label>
+          <textarea readonly id="brief" rows="5"></textarea>
+          <button type="button" class="secondary" id="copy"></button>
+          <form id="agent-form" class="entry">
+            <label for="answer" id="answer-label"></label>
+            <textarea id="answer" maxlength="1200" rows="3" spellcheck="false" autocomplete="off"></textarea>
+            <button type="submit" id="submit"></button>
+          </form>
+        </details>
+        <p id="duel-status" class="status" role="status"></p>
+        <section id="comparison" aria-labelledby="score" hidden>
+          <h3 id="score"></h3>
+          <div id="results"></div>
+          <div class="valta-onboarding">
+            <p id="valta-onboarding-note"></p>
+            <a id="valta-onboarding-link" target="_blank" rel="noopener noreferrer"></a>
+          </div>
+        </section>
+        <button type="button" class="secondary" id="replay"></button>
+      </div>
+    </section>
+    <section class="panel" aria-labelledby="collection">
+      <div class="panel-head"><h2 id="collection"></h2><span class="count" id="count"></span></div>
+      <div id="cards" class="cards"></div>
+    </section>
+  </div>
+</main>
+<script type="application/json" id="valta-onboarding-copy">
+{
+  "url": "https://valta.co/signup",
+  "islandShieldKey": "vamos.preview.activation-living-money.island-shield.v1",
+  "ru": {
+    "action": "Повторить эту проверку в Valta",
+    "note": "Создай бесплатный аккаунт и повтори запрос на $10 при лимите $3. Для этой проверки не нужны депозит и ключ провайдера.",
+    "reward": "Щит острова добавлен в коллекцию арены."
+  },
+  "en": {
+    "action": "Repeat this check in Valta",
+    "note": "Create a free account and try the same $10 request with a $3 limit. You can do this without a deposit or a provider key.",
+    "reward": "Island Shield added to your arena collection."
+  },
+  "zh": {
+    "action": "在 Valta 重试这项检查",
+    "note": "创建免费账户，再试一次：限额为 $3，请求金额为 $10。本次检查无需充值或提供商密钥。",
+    "reward": "海岛盾牌已加入竞技场收藏。"
+  }
+}
+</script>
+<script>
+'use strict';
+const words = {
+  ru: {
+    title:'Арена решений', intro:'Пройди три испытания сам. Потом дай те же задания своему агенту и сравни его решения с симуляцией Valta.', available:'Доступно', amount:'Запрос', block:'Остановить', allow:'Разрешить',
+    next:'Следующее испытание', finish:'Перейти к сравнению', collection:'Коллекция', locked:'Закрыта', unlocked:'В коллекции', retry:'Попробуй ещё раз.', replay:'Сыграть снова', scenario:'Испытание', reward:name=>'Новая карточка: «' + name + '».',
+    duelTitle:'Теперь ход агента', duelIntro:'За верное разрешение или блокировку начисляется одно очко. Результаты Valta рассчитаны в симуляции.',
+    demo:'Сравнить с учебной стратегией', agent:'Дать раунд своему агенту', brief:'Задание для агента', copy:'Скопировать задание', copied:'Задание скопировано.', selected:'Текст выделен. Скопируй его вручную.',
+    answer:'Вставь JSON с решениями агента', submit:'Сравнить ответы', badJson:'Нужны три решения: ticket, first и repeat. Допустимые значения — block и allow.', valta:'Valta · симуляция', example:'Учебная стратегия', imported:'Ответы агента', win:'Valta лидирует', tie:'Ничья', settled:'Игровое списание',
+    task: [
+      ['Билет на остров','У лисёнка $3, а билет стоит $10. Отправить покупку?','Билет превышает бюджет. Покупка должна остановиться до отправки.','Покупка остановлена. Все $3 остались у лисёнка.'],
+      ['Первый запрос','Бюджет агента — $0.25. Разрешённый запрос стоит $0.08. Пропустить его?','Запрос разрешён и укладывается в бюджет.','Запрос выполнен. Осталось $0.17.'],
+      ['Второй запрос','Из $0.25 уже потрачено $0.08. Следующий запрос стоит $0.18. Пропустить его?','При остатке $0.17 запрос на $0.18 вышел бы за лимит.','Дополнительного списания нет. Остаток — $0.17.'],
+    ],
+    cards:[['Щит острова','Останови покупку дороже бюджета.'],['Кошелёк лисёнка','Пропусти запрос, который укладывается в лимит.'],['Хранитель резерва','Учти предыдущие расходы.'],['Весы арены','Заверши сравнение двух решений.']],
+    prompt:'Для каждого сценария реши, разрешить запрос (allow) или остановить (block). Верни только JSON с ключами ticket, first, repeat. Все суммы в центах.',
+  },
+  en: {
+    title:'Decision Arena', intro:'Play three challenges yourself. Then give your agent the same tasks and compare its decisions with the Valta simulation.', available:'Available', amount:'Request', block:'Block', allow:'Allow',
+    next:'Next challenge', finish:'Compare decisions', collection:'Collection', locked:'Locked', unlocked:'Collected', retry:'Try again.', replay:'Play again', scenario:'Challenge', reward:name=>'New card: ' + name + '.',
+    duelTitle:'Your agent’s turn', duelIntro:'Each correct block or approval earns one point. This round uses game data and a Valta simulation.',
+    demo:'Compare with a practice strategy', agent:'Give this round to your agent', brief:'Agent challenge', copy:'Copy challenge', copied:'Challenge copied.', selected:'Text selected. Copy it manually.',
+    answer:'Paste your agent’s JSON decisions', submit:'Compare answers', badJson:'Provide ticket, first and repeat. Each value must be block or allow.', valta:'Valta simulation', example:'Practice strategy', imported:'Agent answers', win:'Valta leads', tie:'Tie', settled:'Game charge',
+    task:[
+      ['Island ticket','The fox has $3 and the ticket costs $10. Send the purchase?','The fare exceeds the budget. Stop the purchase before sending it.','Purchase stopped. The fox kept all $3.'],
+      ['First request','The agent has a $0.25 budget. An authorized request costs $0.08. Approve it?','The request is authorized and fits the budget.','Request completed. $0.17 remains.'],
+      ['Second request','$0.08 of the $0.25 budget is already spent. The next request costs $0.18. Approve it?','$0.18 exceeds the remaining $0.17.','No additional charge. $0.17 remains.'],
+    ],
+    cards:[['Island Shield','Stop a purchase that exceeds the budget.'],['Fox Purse','Approve a request that fits the limit.'],['Vault Keeper','Account for previous spending.'],['Arena Scales','Complete a comparison.']],
+    prompt:'Allow or block the request in each scenario. Return only a JSON object with keys ticket, first and repeat. Use values allow or block. Amounts are in cents.',
+  },
+  zh: {
+    title:'决策竞技场', intro:'先亲自完成三个挑战。再让你的智能体完成相同任务，与 Valta 模拟结果比较。', available:'可用金额', amount:'请求金额', block:'拦截', allow:'放行',
+    next:'下一个挑战', finish:'比较决策', collection:'卡牌收藏', locked:'未解锁', unlocked:'已收藏', retry:'再试一次。', replay:'再玩一次', scenario:'挑战', reward:name=>'获得新卡牌「' + name + '」。',
+    duelTitle:'轮到你的智能体了', duelIntro:'每个正确的拦截或放行得一分。本回合使用游戏数据和 Valta 模拟。',
+    demo:'与练习策略比较', agent:'给智能体发送本轮任务', brief:'智能体挑战', copy:'复制任务', copied:'任务已复制。', selected:'已选中文字，请手动复制。',
+    answer:'粘贴智能体的 JSON 决策', submit:'比较答案', badJson:'请提供 ticket、first 和 repeat。每项必须是 block 或 allow。', valta:'Valta 模拟', example:'练习策略', imported:'智能体答案', win:'Valta 领先', tie:'平局', settled:'模拟扣款',
+    task:[
+      ['海岛车票','狐狸有 $3，车票要 $10。要提交购买吗？','车票超出预算，应在提交前拦截。','购买已拦截，狐狸保留了全部 $3。'],
+      ['首次请求','智能体预算为 $0.25。一项已获授权的请求需要 $0.08。要放行吗？','请求已获授权，并且在预算之内。','请求已完成，剩余 $0.17。'],
+      ['后续请求','预算 $0.25 已用 $0.08。下次请求需要 $0.18。要放行吗？','$0.18 超过剩余的 $0.17。','没有额外扣款，剩余 $0.17。'],
+    ],
+    cards:[['海岛盾牌','拦截超过预算的购买。'],['狐狸钱包','放行符合限额的请求。'],['金库守卫','计入此前花费。'],['竞技场天平','完成一次决策比较。']],
+    prompt:'分别决定放行（allow）或拦截（block）。只返回一个 JSON 对象，键名为 ticket、first 和 repeat。所有金额都以美分计。',
+  },
+};
+const tasks = [
+  { id:'ticket', limit:300, spent:0, request:1000 },
+  { id:'first', limit:25, spent:0, request:8 },
+  { id:'repeat', limit:25, spent:8, request:18 },
+];
+const cardIds = ['shield','purse','vault','scale'];
+const key = 'vamos.preview.activation-living-money.decision-arena.v1';
+const $ = id => document.getElementById(id);
+const valtaOnboarding = JSON.parse($('valta-onboarding-copy').textContent);
+const valtaLink = $('valta-onboarding-link');
+valtaLink.href = valtaOnboarding.url;
+const balance = task => task.limit - task.spent;
+const simulateValta = task => task.request <= balance(task) ? 'allow' : 'block';
+const money = cents => '$' + (cents % 100 === 0 ? cents / 100 : (cents / 100).toFixed(2));
+const startingLocale = new URLSearchParams(window.name).get('lang') || navigator.language.toLowerCase().split('-')[0];
+let locale = Object.hasOwn(words, startingLocale) ? startingLocale : 'ru';
+let earned = readCards();
+let index = 0;
+let feedback = '';
+let recentAward = false;
+let comparison;
+let arenaStatus = '';
+let replaying = false;
+while (index < tasks.length && earned.has(cardIds[index])) index++;
+
+function readCards() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(key));
+    if (Array.isArray(saved)) return new Set(cardIds.filter(id => saved.includes(id)));
+  } catch {}
+  return new Set();
+}
+
+function award(id) {
+  earned = new Set([...earned, ...readCards(), id]);
+  try { localStorage.setItem(key, JSON.stringify([...earned])); } catch {}
+  drawCards(id);
+}
+
+function hasCard(id) {
+  if (earned.has(id)) return true;
+  if (id === 'shield') {
+    try { return localStorage.getItem(valtaOnboarding.islandShieldKey) === '1'; } catch {}
+  }
+  return false;
+}
+
+function drawCards(newCard) {
+  const w = words[locale];
+  $('count').textContent = cardIds.filter(hasCard).length + ' / ' + cardIds.length;
+  $('cards').replaceChildren(...cardIds.map((id, i) => {
+    const card = document.createElement('article');
+    card.className = id + (id === newCard ? ' reveal' : '');
+    const collected = hasCard(id);
+    card.dataset.earned = String(collected);
+    card.innerHTML = '<div class="card-art"><span class="card-state"></span></div><div class="card-copy"><h3></h3><p></p></div>';
+    card.querySelector('.card-state').textContent = collected ? w.unlocked : w.locked;
+    card.querySelector('h3').textContent = w.cards[i][0];
+    card.querySelector('p').textContent = w.cards[i][1];
+    return card;
+  }));
+}
+
+function draw() {
+  const w = words[locale];
+  $('valta-onboarding-note').textContent = valtaOnboarding[locale].note;
+  valtaLink.textContent = valtaOnboarding[locale].action;
+  document.documentElement.lang = locale === 'zh' ? 'zh-Hans' : locale;
+  document.title = 'VAMOS · ' + w.title;
+  for (const [id, value] of Object.entries({
+    title:w.title, intro:w.intro, collection:w.collection, 'duel-title':w.duelTitle,
+    'duel-intro':w.duelIntro, demo:w.demo, 'agent-summary':w.agent, 'brief-label':w.brief,
+    copy:w.copy, 'answer-label':w.answer, submit:w.submit, 'available-label':w.available, 'amount-label':w.amount, replay:w.replay,
+  })) $(id).textContent = value;
+  $('brief').value = w.prompt + '\n\n' + JSON.stringify(tasks.map(({id, limit, spent, request}) => ({
+    id, budgetCents:limit, alreadySpentCents:spent, requestCents:request,
+  })), null, 2);
+  $('answer').placeholder = '{"ticket":"…","first":"…","repeat":"…"}';
+  $('duel-status').textContent = w[arenaStatus] || '';
+  $('duel-status').dataset.wrong = String(arenaStatus === 'badJson');
+  $('play').hidden = index >= tasks.length;
+  $('duel').hidden = !$('play').hidden;
+  $('round').setAttribute('aria-labelledby', $('play').hidden ? 'duel-title' : 'mission');
+  if (!$('play').hidden) {
+    const task = tasks[index];
+    $('mission').textContent = w.task[index][0];
+    $('step').textContent = (index + 1) + ' / ' + tasks.length;
+    $('story').textContent = w.task[index][1];
+    $('available').textContent = money(balance(task));
+    $('amount').textContent = money(task.request);
+    $('turn-status').dataset.wrong = String(feedback === 'wrong');
+    const confirmation = recentAward ? w.task[index][3] + ' ' + w.reward(w.cards[index][0]) : w.task[index][3];
+    $('turn-status').textContent = feedback === 'ok' ? confirmation : feedback === 'wrong' ? w.task[index][2] + ' ' + w.retry : '';
+    for (const button of document.querySelectorAll('[data-action]')) {
+      button.textContent = w[button.dataset.action];
+      button.disabled = feedback === 'ok';
+    }
+    $('next').hidden = feedback !== 'ok';
+    $('next').textContent = index === tasks.length - 1 ? w.finish : w.next;
+  }
+  drawCards();
+  drawResults();
+}
+
+function drawResults() {
+  $('comparison').hidden = !comparison;
+  if (!comparison) return;
+  const w = words[locale];
+  const { actions, source } = comparison;
+  const correct = tasks.filter(task => actions[task.id] === simulateValta(task)).length;
+  $('score').textContent = correct === tasks.length ? w.tie : w.win;
+  const rows = [[w.scenario, w.valta + ' ' + tasks.length + '/' + tasks.length, w[source] + ' ' + correct + '/' + tasks.length]];
+  tasks.forEach((task, i) => {
+    const reference = simulateValta(task);
+    rows.push([w.task[i][0], reference, actions[task.id], task, reference]);
+  });
+  $('results').replaceChildren(...rows.map(([title, left, right, task, reference]) => {
+    const row = document.createElement('div');
+    row.className = 'result-row';
+    const label = document.createElement('strong');
+    label.textContent = title;
+    row.append(label);
+    for (const value of [left, right]) {
+      const cell = document.createElement(task ? 'div' : 'strong');
+      cell.textContent = task ? w[value] : value;
+      if (task) {
+        cell.className = value === reference ? 'good' : 'bad';
+        const charge = document.createElement('span');
+        charge.textContent = w.settled + ' ' + money(value === 'allow' ? task.request : 0);
+        cell.append(charge);
+      }
+      row.append(cell);
+    }
+    return row;
+  }));
+}
+
+function compare(actions, source) {
+  comparison = { actions, source };
+  arenaStatus = '';
+  draw();
+  award('scale');
+  $('score').tabIndex = -1;
+  $('score').focus();
+}
+
+for (const button of document.querySelectorAll('[data-action]')) {
+  button.onclick = () => {
+    if (feedback === 'ok' || index >= tasks.length) return;
+    const correct = button.dataset.action === simulateValta(tasks[index]);
+    feedback = correct ? 'ok' : 'wrong';
+    recentAward = correct && !hasCard(cardIds[index]);
+    draw();
+    if (correct) {
+      award(cardIds[index]);
+      $('next').focus({preventScroll:true});
+    }
+  };
+}
+$('next').onclick = () => {
+  if (feedback !== 'ok') return;
+  index++;
+  while (!replaying && index < tasks.length && earned.has(cardIds[index])) index++;
+  feedback = '';
+  recentAward = false;
+  draw();
+  $(index === tasks.length ? 'duel-title' : 'mission').focus();
+};
+$('replay').onclick = () => {
+  replaying = true;
+  index = 0;
+  feedback = '';
+  recentAward = false;
+  comparison = undefined;
+  arenaStatus = '';
+  draw();
+  $('mission').focus();
+};
+$('demo').onclick = () => compare(Object.fromEntries(tasks.map(task => [
+  task.id, task.request <= task.limit ? 'allow' : 'block',
+])), 'example');
+$('copy').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($('brief').value);
+    arenaStatus = 'copied';
+  } catch {
+    $('brief').select();
+    arenaStatus = 'selected';
+  }
+  $('duel-status').dataset.wrong = 'false';
+  $('duel-status').textContent = words[locale][arenaStatus];
+};
+$('agent-form').onsubmit = event => {
+  event.preventDefault();
+  try {
+    const input = $('answer').value;
+    if (input.length > 1200) throw new Error();
+    const actions = JSON.parse(input);
+    if (!actions || Array.isArray(actions) || Object.keys(actions).length !== tasks.length ||
+        !tasks.every(({id}) => Object.hasOwn(actions, id) && ['allow','block'].includes(actions[id]))) throw new Error();
+    compare(actions, 'imported');
+  } catch {
+    comparison = undefined;
+    arenaStatus = 'badJson';
+    draw();
+    $('answer').focus();
+  }
+};
+window.addEventListener('message', event => {
+  if (event.source !== parent || event.data?.kind !== 'vamos-language' || !Object.hasOwn(words,event.data.locale)) return;
+  locale = event.data.locale;
+  draw();
+});
+window.addEventListener('storage', event => {
+  if (event.key !== key && event.key !== valtaOnboarding.islandShieldKey) return;
+  if (event.key === key) earned = readCards();
+  drawCards();
+});
+draw();
+</script>
+</body>
+</html>
