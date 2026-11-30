@@ -1,0 +1,44 @@
+name: VAMOS Learning Path Public QA
+on:
+  push:
+    branches: [experiment/vamos-expressive-companions]
+    paths: ['.github/workflows/learning-public.yml', '.github/qa/learning-public.mjs']
+permissions:
+  contents: read
+jobs:
+  public:
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.55.0-noble
+      options: --init --ipc=host
+    timeout-minutes: 12
+    env:
+      HOME: /root
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.55.0
+      - name: Rebuild tested edition
+        run: |
+          mkdir -p artifacts/project
+          node arena/build.mjs --mission-timer artifacts/project/timer.html
+          node my-project/build.mjs
+      - name: Verify live HTTP and exact bytes
+        run: |
+          set -e
+          url=https://safal207.github.io/vamos-proof-arena-preview/learning-path/
+          for attempt in {1..18}; do
+            if curl -fsSL "$url" -o /tmp/learning-public.html && cmp -s artifacts/project/index.html /tmp/learning-public.html; then break; fi
+            sleep 10
+          done
+          cmp artifacts/project/index.html /tmp/learning-public.html
+          sha256sum artifacts/project/index.html /tmp/learning-public.html
+      - name: Live mobile browser tests
+        run: node .github/qa/learning-public.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Learning-Public-QA
+          path: artifacts/public-learning/
