@@ -136,8 +136,8 @@ const soundEngine=(()=>{
  function cue(kind){if(!canPlay()||!state.sound.effects)return;const seq={correct:[72,76,79,84],wrong:[65,64],expired:[67,64,60],start:[60,67],card:[76],nav:[67]}[kind];if(!seq)return;lastCue=kind;cueCount++;const t=ctx.currentTime+.015;seq.forEach((n,i)=>tone(n,t+i*.105,effects,.19,.23,'sine'));refresh()}
  async function toggle(){if(enabled||loading){serial++;enabled=false;loading=false;cut();refresh();return}const token=++serial;failed=false;loading=true;refresh();try{
    if(!ctx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error('unsupported');ctx=new AC();master=ctx.createGain();music=ctx.createGain();effects=ctx.createGain();master.gain.value=0;music.gain.value=0;effects.gain.value=0;music.connect(master);effects.connect(master);master.connect(ctx.destination);ctx.onstatechange=()=>refresh()}
-   await ctx.resume();if(token!==serial)return;if(ctx.state!=='running')throw Error('suspended');enabled=true;loading=false;refresh()
- }catch{if(token!==serial)return;enabled=false;loading=false;failed=true;cut();refresh()}}
+   let timeout;try{await Promise.race([ctx.resume(),new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('audio startup timeout')),3500)})])}finally{clearTimeout(timeout)}if(token!==serial)return;if(ctx.state!=='running')throw Error('suspended');enabled=true;loading=false;refresh()
+  }catch{if(token!==serial)return;enabled=false;loading=false;failed=true;cut();const old=ctx;ctx=null;master=null;music=null;effects=null;if(old){old.onstatechange=null;try{old.close().catch(()=>{})}catch{}}refresh()}}
  function visibility(hidden){districtHidden=hidden;if(hidden||document.hidden)cut();refresh()}
  function stop(){serial++;enabled=false;loading=false;cut();refresh();if(ctx)ctx.suspend().catch(()=>{})}
  $('audioToggle').onclick=toggle;
