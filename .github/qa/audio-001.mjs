@@ -48,6 +48,11 @@ try{
     await page.reload();await district('project');await check('context','uninitialized');await check('enabled','false');assert.equal(await p.locator('#musicVolume').inputValue(),'100');assert.equal(await p.locator('#effectsVolume').inputValue(),'100');
     for(const lang of ['en','zh','ru']){await page.locator('#game-language').selectOption(lang);await p.locator('html[lang="'+lang+'"]').waitFor();await p.locator('#audioPanel summary').click();assert.equal(await p.locator('html').evaluate(e=>e.scrollWidth>e.clientWidth),false);await p.locator('#audioPanel summary').click()}
     await p.locator('#audioPanel summary').click();await page.screenshot({path:out+'/'+engine+'-'+width+'.png'});
+    // Simulate an audio backend that never resolves resume, without weakening the real-context checks above.
+    await p.locator('html').evaluate(el=>{const w=el.ownerDocument.defaultView;const proto=(w.AudioContext||w.webkitAudioContext).prototype;w.__originalResume=proto.resume;proto.resume=function(){return new Promise(()=>{})}});
+    await click('audioToggle');await check('mode','loading');await page.clock.fastForward(4000);await check('mode','unavailable');await check('enabled','false');assert.equal(await p.locator('#audioToggle').isEnabled(),true);
+    await p.locator('html').evaluate(el=>{const w=el.ownerDocument.defaultView;(w.AudioContext||w.webkitAudioContext).prototype.resume=w.__originalResume;delete w.__originalResume});
+    assert.equal(await p.locator('#xp').getAttribute('data-value'),'300');await click('audioToggle');await check('context','running');await check('enabled','true');await click('audioToggle');await check('enabled','false');
     assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);results.push({engine,width,status:'PASS'});
    }catch(e){results.push({engine,width,status:'FAIL',error:String(e),errors,outside})}finally{console.log(JSON.stringify(results.at(-1)));await context.close()}
   }}finally{await browser.close()}
